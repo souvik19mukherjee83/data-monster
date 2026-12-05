@@ -1,4 +1,4 @@
-.PHONY: up down logs build test lint fmt check
+.PHONY: up down logs build test lint fmt check demo-seed demo-simulate
 
 up:
 	docker compose up --build
@@ -22,3 +22,9 @@ fmt:
 	uv run ruff format .
 
 check: lint test
+
+demo-seed:
+	uv run datamonster-demo-seed
+
+demo-simulate:
+	uv run datamonster-demo-simulate

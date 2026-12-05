@@ -9,10 +9,10 @@
 
 ## Phase 1 — Ingest and understand
 
-- [ ] PostgreSQL adapter with capability probe
-- [ ] Excel/CSV/Parquet adapter with table extraction review
+- [x] PostgreSQL adapter with capability probe
+- [x] Excel/CSV/Parquet adapter with table extraction review
 - [ ] Raw snapshots and profiling
-- [ ] Issue detection (structural, type, null, duplicate, PII)
+- [x] Issue detection (structural, type, null, duplicate, PII)
 - [ ] Semantic type registry and classification
 - [ ] Relationship inference and join graph
 

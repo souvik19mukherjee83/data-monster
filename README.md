@@ -66,6 +66,23 @@ curl http://localhost:8000/health/live
 
 - API docs: <http://localhost:8000/docs>
 - Caddy entry point: <http://localhost>
+- Object storage console: <http://localhost:9001>
+- Metadata database: `localhost:55432` (user/password/database `datamonster`)
+
+### Load the demo dataset
+
+The repository ships a deterministic, deliberately messy commerce dataset for
+development and tests:
+
+```bash
+uv sync --all-extras
+uv run datamonster-demo-seed      # creates schema `commerce` and loads it
+uv run datamonster-demo-simulate  # optional: generate live changes every 5s
+```
+
+The simulator inserts events, updates orders without touching timestamps,
+bumps watermark columns, and deletes rows, so every monitoring tier has
+something to detect. See [`fixtures/demo/README.md`](fixtures/demo/README.md).
 
 ## Local development
 
@@ -104,8 +121,8 @@ fixtures/             synthetic demo data only
 
 ## Roadmap
 
-- [ ] PostgreSQL + Excel/CSV/Parquet adapters
-- [ ] Profiling and issue detection
+- [x] PostgreSQL + Excel/CSV/Parquet adapters
+- [x] Profiling and issue detection
 - [ ] Cleaning ledger and curated snapshots
 - [ ] Semantic catalog and glossary
 - [ ] Guarded natural-language querying

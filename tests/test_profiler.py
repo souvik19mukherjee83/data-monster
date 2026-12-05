@@ -67,3 +67,19 @@ def test_numeric_statistics_are_computed() -> None:
     assert qty.maximum == "3"
     assert qty.mean == 2.0
     assert qty.top_values == [("1", 1), ("2", 1), ("3", 1)]
+
+
+def test_dates_stored_as_text_are_not_mistaken_for_phone_numbers() -> None:
+    frame = pl.DataFrame(
+        {
+            "signup_date": ["2024-02-29", "20260511", "05/03/2024", "2024-13-45"],
+            "phone": ["+1 (555) 010-2030", "555.010.2031", "5550102032", "n/a"],
+        }
+    )
+    profile = profile_frame(frame, "people")
+    by_column = {column.name: column for column in profile.columns}
+
+    assert IssueKind.PII_PHONE not in {issue.kind for issue in by_column["signup_date"].issues}
+    phones = [issue for issue in by_column["phone"].issues if issue.kind is IssueKind.PII_PHONE]
+    assert len(phones) == 1
+    assert phones[0].count == 3

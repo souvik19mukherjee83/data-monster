@@ -47,6 +47,8 @@ dev = [
 
 [project.scripts]
 datamonster = "data_monster.__main__:main"
+datamonster-demo-seed = "data_monster.demo.seed:main"
+datamonster-demo-simulate = "data_monster.demo.simulate:main"
 
 [build-system]
 requires = ["hatchling"]

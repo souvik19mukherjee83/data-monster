@@ -28,7 +28,11 @@ SENTINEL_VALUES = frozenset(
 )
 
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")
-PHONE_PATTERN = re.compile(r"^\+?\d[\d\s().-]{6,}$")
+# Phone numbers, not any digit-heavy text: dates such as 2026-02-30 or 20260511
+# also match a naive pattern, so the digit count is checked separately.
+PHONE_PATTERN = re.compile(r"^\+?\(?\d[\d\s().-]{6,}$")
+PHONE_MIN_DIGITS = 9
+PHONE_MAX_DIGITS = 15
 
 TOP_VALUES = 5
 NULL_WARNING = 0.05
@@ -238,7 +242,11 @@ def _string_issues(series: pl.Series, row_count: int) -> list[DataIssue]:
             )
         )
 
-    phones = int(stripped.str.contains(PHONE_PATTERN.pattern).sum() or 0)
+    phone_candidates = stripped.filter(stripped.str.contains(PHONE_PATTERN.pattern))
+    digit_counts = phone_candidates.str.count_matches(r"\d")
+    phones = int(
+        ((digit_counts >= PHONE_MIN_DIGITS) & (digit_counts <= PHONE_MAX_DIGITS)).sum() or 0
+    )
     if phones:
         fraction = phones / row_count
         issues.append(

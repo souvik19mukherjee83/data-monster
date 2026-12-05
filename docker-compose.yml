@@ -7,6 +7,11 @@ services:
       dockerfile: Dockerfile
     env_file:
       - .env
+    environment:
+      DATAMONSTER_DATABASE_URL: postgresql+psycopg://datamonster:datamonster@postgres:5432/datamonster
+      DATAMONSTER_REDIS_URL: redis://redis:6379/0
+      DATAMONSTER_S3_ENDPOINT: http://object-store:9000
+      DATAMONSTER_LLM_GATEWAY_URL: http://llm-gateway:4000
     ports:
       - "8000:8000"
     depends_on:
@@ -33,6 +38,8 @@ services:
       POSTGRES_PASSWORD: datamonster
     volumes:
       - pgdata:/var/lib/postgresql/data
+    ports:
+      - "55432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U datamonster -d datamonster"]
       interval: 10s
@@ -44,6 +51,8 @@ services:
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redisdata:/data
+    ports:
+      - "6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
