@@ -29,6 +29,8 @@ class IssueKind(StrEnum):
     CONSTANT_COLUMN = "constant_column"
     SENTINEL_VALUES = "sentinel_values"
     NUMERIC_TEXT = "numeric_text"
+    DATE_TEXT = "date_text"
+    INCONSISTENT_CASING = "inconsistent_casing"
     PII_EMAIL = "pii_email"
     PII_PHONE = "pii_phone"
 

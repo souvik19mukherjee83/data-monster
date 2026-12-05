@@ -1,19 +1,13 @@
-"""Deterministic profiling and issue detection.
-
-No model is involved: every number here is computed from the sampled frame and
-can be re-derived by anyone with the same input. Findings feed the cleaning
-engine, which proposes actions and records them in an auditable ledger.
-"""
-
 from __future__ import annotations
 
 import re
 import time
+from collections import Counter, defaultdict
 
 import polars as pl
 
 from data_monster.connectors.base import SourceAdapter
-from data_monster.connectors.patterns import NUMERIC_TEXT
+from data_monster.core.parsing import COMPACT_DATE, DATE_LIKE, parse_date, parse_decimal
 from data_monster.profiling.models import (
     ColumnProfile,
     DataIssue,
@@ -38,6 +32,13 @@ TOP_VALUES = 5
 NULL_WARNING = 0.05
 NULL_ERROR = 0.50
 SENTINEL_EVIDENCE = 5
+CASE_DISTINCT_LIMIT = 30
+CASE_VALUE_LIMIT = 40
+CASE_EMAIL_LIMIT = 80
+DATE_TEXT_THRESHOLD = 0.80
+#: Characters allowed in a value before it is considered as a possible number.
+#: Letters are excluded so identifiers such as ``C003`` never look numeric.
+NUMERIC_LIKE = re.compile(r"^[\s$€£¥()+\-.,\d]+$")
 
 
 def profile_frame(frame: pl.DataFrame, table: str) -> TableProfile:
@@ -137,11 +138,7 @@ def _column_issues(series: pl.Series, row_count: int, distinct_count: int) -> li
     if series.dtype == pl.Utf8:
         issues.extend(_string_issues(series, row_count))
 
-    if (
-        0 < distinct_count == 1
-        and row_count > 1
-        and series.null_count() < row_count
-    ):
+    if 0 < distinct_count == 1 and row_count > 1 and series.null_count() < row_count:
         issues.append(
             DataIssue(
                 kind=IssueKind.CONSTANT_COLUMN,
@@ -214,21 +211,34 @@ def _string_issues(series: pl.Series, row_count: int) -> list[DataIssue]:
             )
         )
 
-    numeric = int(stripped.str.contains(NUMERIC_TEXT.pattern).sum() or 0)
-    if numeric:
-        fraction = numeric / row_count
-        issues.append(
-            DataIssue(
-                kind=IssueKind.NUMERIC_TEXT,
-                severity=_severity(fraction, warning=0.50, error=0.95),
-                message=f"{numeric} values are numbers stored as text",
-                column=name,
-                count=numeric,
-                fraction=round(fraction, 4),
-            )
-        )
+    cases = _case_issue(stripped, row_count)
+    if cases is not None:
+        issues.append(cases)
+
+    dates = _date_issue(text, row_count)
+    if dates is not None:
+        issues.append(dates)
 
     emails = int(stripped.str.contains(EMAIL_PATTERN.pattern).sum() or 0)
+    phone_values = {value for value in stripped.to_list() if _looks_like_phone(value)}
+    phones = len(phone_values)
+
+    if dates is None:
+        numeric, numeric_examples = _numeric_count(stripped, phone_values)
+        if numeric:
+            fraction = numeric / row_count
+            issues.append(
+                DataIssue(
+                    kind=IssueKind.NUMERIC_TEXT,
+                    severity=_severity(fraction, warning=0.50, error=0.95),
+                    message=f"{numeric} values are numbers stored as text",
+                    column=name,
+                    count=numeric,
+                    fraction=round(fraction, 4),
+                    evidence=numeric_examples,
+                )
+            )
+
     if emails:
         fraction = emails / row_count
         issues.append(
@@ -242,11 +252,6 @@ def _string_issues(series: pl.Series, row_count: int) -> list[DataIssue]:
             )
         )
 
-    phone_candidates = stripped.filter(stripped.str.contains(PHONE_PATTERN.pattern))
-    digit_counts = phone_candidates.str.count_matches(r"\d")
-    phones = int(
-        ((digit_counts >= PHONE_MIN_DIGITS) & (digit_counts <= PHONE_MAX_DIGITS)).sum() or 0
-    )
     if phones:
         fraction = phones / row_count
         issues.append(
@@ -261,6 +266,110 @@ def _string_issues(series: pl.Series, row_count: int) -> list[DataIssue]:
         )
 
     return issues
+
+
+def _looks_like_phone(value: str) -> bool:
+    stripped = value.strip()
+    if not PHONE_PATTERN.match(stripped):
+        return False
+    digits = sum(character.isdigit() for character in stripped)
+    return PHONE_MIN_DIGITS <= digits <= PHONE_MAX_DIGITS
+
+
+def _numeric_count(text: pl.Series, excluded: set[str]) -> tuple[int, list[str]]:
+    count = 0
+    examples: list[str] = []
+    for value in text.to_list():
+        candidate = value.strip()
+        if not candidate or candidate.casefold() in SENTINEL_VALUES or candidate in excluded:
+            continue
+        if DATE_LIKE.match(candidate) or not NUMERIC_LIKE.match(candidate):
+            continue
+        if parse_decimal(candidate) is None:
+            continue
+        count += 1
+        if len(examples) < SENTINEL_EVIDENCE:
+            examples.append(candidate)
+    return count, examples
+
+
+def _case_issue(stripped: pl.Series, row_count: int) -> DataIssue | None:
+    values = [value for value in stripped.to_list() if value]
+    if not values:
+        return None
+    distinct = len(set(values))
+    if distinct < 2 or distinct > CASE_DISTINCT_LIMIT:
+        return None
+    if any(any(character.isspace() for character in value) for value in values):
+        return None
+    if any(
+        len(value) > (CASE_EMAIL_LIMIT if "@" in value else CASE_VALUE_LIMIT) for value in values
+    ):
+        return None
+
+    groups: dict[str, Counter[str]] = defaultdict(Counter)
+    for value in values:
+        groups[value.casefold()][value] += 1
+
+    changing = sum(sum(counter.values()) - max(counter.values()) for counter in groups.values())
+    if not changing:
+        return None
+    fraction = changing / row_count
+    variants = sorted({value for counter in groups.values() for value in counter})
+    return DataIssue(
+        kind=IssueKind.INCONSISTENT_CASING,
+        severity=_severity(fraction, warning=0.10, error=0.50),
+        message=f"{changing} values differ only by letter case ({len(variants)} spellings)",
+        column=stripped.name,
+        count=changing,
+        fraction=round(fraction, 4),
+        evidence=variants[:SENTINEL_EVIDENCE],
+    )
+
+
+def _scan_dates(values: list[str], *, allow_compact: bool) -> tuple[int, int, list[str]]:
+    parsed = 0
+    ambiguous = 0
+    examples: list[str] = []
+    for value in values:
+        result = parse_date(value, allow_compact=allow_compact)
+        if result.value is None:
+            continue
+        parsed += 1
+        ambiguous += int(result.ambiguous)
+        if len(examples) < SENTINEL_EVIDENCE:
+            examples.append(value)
+    return parsed, ambiguous, examples
+
+
+def _date_issue(text: pl.Series, row_count: int) -> DataIssue | None:
+    values = [value.strip() for value in text.to_list() if value and value.strip()]
+    explicit = [value for value in values if DATE_LIKE.match(value)]
+    if not explicit:
+        return None
+
+    compact = [value for value in values if COMPACT_DATE.fullmatch(value)]
+    parsed, ambiguous, examples = _scan_dates(explicit, allow_compact=False)
+    threshold = max(3, int(text.len() * DATE_TEXT_THRESHOLD))
+
+    # Only treat YYYYMMDD as a date when the same column already holds
+    # unambiguous dates; otherwise it is far more likely to be an id.
+    if parsed < threshold and compact:
+        parsed, ambiguous, examples = _scan_dates(explicit + compact, allow_compact=True)
+
+    if parsed < threshold:
+        return None
+    fraction = parsed / row_count
+    detail = f" ({ambiguous} ambiguous)" if ambiguous else ""
+    return DataIssue(
+        kind=IssueKind.DATE_TEXT,
+        severity=Severity.WARNING,
+        message=f"{parsed} values are dates stored as text{detail}",
+        column=text.name,
+        count=parsed,
+        fraction=round(fraction, 4),
+        evidence=examples,
+    )
 
 
 def _severity(fraction: float, *, warning: float, error: float) -> Severity:

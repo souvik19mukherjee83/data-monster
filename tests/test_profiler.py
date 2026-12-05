@@ -83,3 +83,23 @@ def test_dates_stored_as_text_are_not_mistaken_for_phone_numbers() -> None:
     phones = [issue for issue in by_column["phone"].issues if issue.kind is IssueKind.PII_PHONE]
     assert len(phones) == 1
     assert phones[0].count == 3
+
+
+def test_text_dates_and_case_variants_are_reported() -> None:
+    frame = pl.DataFrame(
+        {
+            "signup": ["2024-03-05", "05/03/2024", "March 5, 2024", "2024-13-45"],
+            "status": ["paid", "PAID", "Paid", "pending"],
+        }
+    )
+    profile = profile_frame(frame, "mixed")
+    by_column = {column.name: column for column in profile.columns}
+
+    date_kinds = {issue.kind for issue in by_column["signup"].issues}
+    assert IssueKind.DATE_TEXT in date_kinds
+    assert IssueKind.NUMERIC_TEXT not in date_kinds
+
+    status_issues = {issue.kind: issue for issue in by_column["status"].issues}
+    casing = status_issues[IssueKind.INCONSISTENT_CASING]
+    assert casing.count == 2
+    assert casing.evidence == ["PAID", "Paid", "paid", "pending"]

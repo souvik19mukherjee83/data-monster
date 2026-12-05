@@ -18,9 +18,7 @@ class Settings(BaseSettings):
     environment: str = "development"
     log_level: str = "INFO"
 
-    database_url: str = (
-        "postgresql+psycopg://datamonster:datamonster@localhost:55432/datamonster"
-    )
+    database_url: str = "postgresql+psycopg://datamonster:datamonster@localhost:55432/datamonster"
     redis_url: str = "redis://localhost:6379/0"
 
     s3_endpoint: str = "http://localhost:9000"
