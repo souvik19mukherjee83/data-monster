@@ -1,0 +1,11 @@
+# Local development entry point.
+# In production, replace :80 with your domain so Caddy provisions TLS automatically:
+#   data-monster.example.com {
+#       encode zstd gzip
+#       reverse_proxy api:8000
+#   }
+
+:80 {
+	encode zstd gzip
+	reverse_proxy api:8000
+}

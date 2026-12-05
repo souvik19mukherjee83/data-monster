@@ -1,0 +1,124 @@
+# Data Monster
+
+> **Tame your data monster.**
+
+Data Monster is an open-source platform for connecting to messy, live data sources — SQL databases, Excel workbooks, CSV/Parquet files, and APIs — then profiling, cleaning, understanding, and querying them with grounded, cited LLM answers.
+
+**Status:** early scaffold. The first vertical slice targets PostgreSQL + Excel/CSV/Parquet.
+
+## Why Data Monster
+
+Most “chat with your data” tools assume clean schemas, tidy column names, and a single database. Real data is not like that. Data Monster is built around three principles:
+
+1. **Raw data is immutable.** Cleaning happens in a versioned curated layer, never by overwriting the source.
+2. **The LLM is a translator, not the source of truth.** Every number in an answer must trace back to an executed query.
+3. **Risky changes require human approval.** Types, joins, metrics, and destructive cleaning actions are reviewed.
+
+## What it does
+
+- Connects to SQL databases, Excel/CSV/Parquet files, and (later) REST APIs.
+- Profiles schemas and data: nulls, types, duplicates, outliers, PII, relationships.
+- Detects semantic meaning: emails, currencies, dates, identifiers, entities, joins.
+- Proposes and applies auditable cleaning pipelines.
+- Builds a versioned semantic catalog of tables, columns, glossary terms, and metrics.
+- Answers natural-language questions with validated SQL, result verification, and citations.
+- Continuously checks live sources for schema changes, drift, and freshness.
+
+## Architecture
+
+```
+User / API / UI
+      │
+      ▼
+Orchestrator: intent → retrieval → plan → query → verify
+      │
+      ├── Semantic catalog (PostgreSQL + pgvector)
+      ├── Query engine (SQLGlot guard + read-only execution)
+      ├── Cleaner (Polars/DuckDB, versioned pipelines)
+      ├── Checker (freshness, schema drift, data drift)
+      └── LLM gateway (LiteLLM + Instructor)
+      │
+      ▼
+Connectors: PostgreSQL · MySQL · SQLite · Excel · CSV · Parquet · JSON
+```
+
+## Quickstart
+
+Prerequisites: Docker Desktop (WSL2 backend), Git, and optionally [uv](https://docs.astral.sh/uv/).
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+On Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+docker compose up --build
+```
+
+Then:
+
+```bash
+curl http://localhost:8000/health/live
+```
+
+- API docs: <http://localhost:8000/docs>
+- Caddy entry point: <http://localhost>
+
+## Local development
+
+```bash
+uv sync --all-extras
+uv run pytest
+uv run ruff check .
+```
+
+Or use the container stack:
+
+```bash
+docker compose up --build
+```
+
+## Project layout
+
+```
+src/data_monster/     Python package
+  api/                FastAPI application
+  core/               configuration, logging, security
+  connectors/         source adapters
+  profiling/          schema and data profiling
+  cleaning/           issue detection and cleaning pipelines
+  semantics/          semantic types, relationships, glossary
+  catalog/            metadata models and repository
+  query/              planner, compiler, SQL guard, verifier
+  checker/            freshness, schema, and drift checks
+  llm/                LiteLLM + Instructor gateway
+web/                  UI (planned)
+infra/                Docker, Caddy, LiteLLM, deployment
+docs/                 architecture, ADRs, roadmap
+tests/                unit and integration tests
+fixtures/             synthetic demo data only
+```
+
+## Roadmap
+
+- [ ] PostgreSQL + Excel/CSV/Parquet adapters
+- [ ] Profiling and issue detection
+- [ ] Cleaning ledger and curated snapshots
+- [ ] Semantic catalog and glossary
+- [ ] Guarded natural-language querying
+- [ ] Continuous checker for live sources
+- [ ] Docker Compose and cloud deployment
+- [ ] Additional adapters (MySQL, SQL Server, Snowflake, BigQuery, APIs)
+
+See [`docs/roadmap.md`](docs/roadmap.md) for details.
+
+## Contributing
+
+Contributions are welcome. Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) and sign off your commits with `git commit -s`.
+
+## License
+
+Apache-2.0. See [`LICENSE`](LICENSE).
