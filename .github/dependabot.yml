@@ -37,5 +37,5 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: redis
         update-types: ["version-update:semver-major"]
-      - dependency-name: minio/minio
+      - dependency-name: rustfs/rustfs
         update-types: ["version-update:semver-major"]

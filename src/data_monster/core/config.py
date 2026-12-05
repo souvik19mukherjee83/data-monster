@@ -22,8 +22,8 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
 
     s3_endpoint: str = "http://localhost:9000"
-    s3_access_key: str = "minio"
-    s3_secret_key: str = "minio12345"
+    s3_access_key: str = "datamonster"
+    s3_secret_key: str = "datamonster12345"
     s3_bucket: str = "data-monster"
 
     llm_gateway_url: str = "http://localhost:4000"

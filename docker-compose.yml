@@ -50,16 +50,22 @@ services:
       timeout: 5s
       retries: 10
 
-  minio:
-    image: minio/minio
-    command: ["server", "/data", "--console-address", ":9001"]
+  object-store:
+    image: rustfs/rustfs:1.0.7
     environment:
-      MINIO_ROOT_USER: minio
-      MINIO_ROOT_PASSWORD: minio12345
+      RUSTFS_ACCESS_KEY: datamonster
+      RUSTFS_SECRET_KEY: datamonster12345
+      RUSTFS_REGION: us-east-1
     ports:
+      - "9000:9000"
       - "9001:9001"
     volumes:
-      - miniodata:/data
+      - objectdata:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   caddy:
     image: caddy:2-alpine
@@ -88,6 +94,6 @@ services:
 volumes:
   pgdata:
   redisdata:
-  miniodata:
+  objectdata:
   caddydata:
   caddyconfig:

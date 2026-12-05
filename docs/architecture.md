@@ -49,7 +49,7 @@ Verification → evidence bundle → cited answer
 | `web` | UI (planned) |
 | `postgres` | Metadata, catalog, ledger, pgvector |
 | `redis` | Queue, cache, locks |
-| `minio` / S3 | Raw files, snapshots, artifacts |
+| `object-store` | S3-compatible storage for raw files, snapshots, and artifacts |
 
 `api`, `worker`, and `scheduler` share one image and differ by command. They scale independently.
 
