@@ -11,16 +11,17 @@
 
 - [x] PostgreSQL adapter with capability probe
 - [x] Excel/CSV/Parquet adapter with table extraction review
-- [ ] Raw snapshots and profiling
+- [x] Raw snapshots and profiling
 - [x] Issue detection (structural, type, null, duplicate, PII)
 - [ ] Semantic type registry and classification
 - [ ] Relationship inference and join graph
 
 ## Phase 2 — Clean and catalog
 
-- [ ] Cleaning action engine and review queue
-- [ ] Curated snapshots and validation
-- [ ] Cleaning ledger and rollback
+- [x] Cleaning action engine and approval gates
+- [x] Curated snapshots and validation
+- [x] Cleaning ledger and rollback
+- [ ] Review queue and cleaning UI
 - [ ] Semantic catalog and glossary
 - [ ] Embeddings and hybrid retrieval
 
