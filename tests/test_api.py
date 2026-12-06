@@ -199,6 +199,43 @@ def test_catalog_is_built_from_the_curated_snapshot(api: Api) -> None:
     assert [item["id"] for item in by_source] == [entry["id"]]
 
 
+def test_query_engine_reads_only_curated_snapshots(api: Api) -> None:
+    source = register(api)
+    table = table_for(api, source["id"])
+    plan = api.client.post(f"/sources/{source['id']}/tables/{table}/plan").json()
+    created = api.client.post(
+        f"/sources/{source['id']}/tables/{table}/runs",
+        json={"approved": plan["pending_approval"]},
+    ).json()
+    api.client.post(f"/runs/{created['run']['id']}/catalog")
+
+    tables = api.client.get(f"/sources/{source['id']}/query/tables")
+    assert tables.status_code == 200, tables.text
+    listed = tables.json()["tables"]
+    assert [item["table"] for item in listed] == [table]
+    assert listed[0]["snapshot_key"] == created["run"]["curated_snapshot_key"]
+
+    response = api.client.post(
+        f"/sources/{source['id']}/query",
+        json={"sql": f'SELECT COUNT(*) AS n FROM "{table}"'},
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["rows"][0]["n"] == created["run"]["rows_after"]
+    assert result["tables"][0]["snapshot_key"] == created["run"]["curated_snapshot_key"]
+
+    rejected = api.client.post(
+        f"/sources/{source['id']}/query",
+        json={"sql": "DELETE FROM orders"},
+    )
+    assert rejected.status_code == 400
+
+
+def test_query_requires_a_catalog(api: Api) -> None:
+    response = api.client.get("/sources/unknown/query/tables")
+    assert response.status_code == 404
+
+
 def test_missing_run_returns_404(api: Api) -> None:
     assert api.client.get("/runs/does-not-exist").status_code == 404
     assert api.client.post("/runs/does-not-exist/catalog").status_code == 404

@@ -32,7 +32,7 @@
 
 - [ ] Metric registry and deterministic compiler
 - [ ] Natural-language planner with structured output
-- [ ] SQLGlot guard and read-only execution
+- [x] SQLGlot guard and read-only execution
 - [ ] Result verification and numeric grounding
 - [ ] Cited answers and refusal policy
 

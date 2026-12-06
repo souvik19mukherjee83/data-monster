@@ -96,7 +96,17 @@ curl 'http://localhost:8000/runs/<run-id>/rows?layer=curated&limit=20'
 # 6. Catalog the curated snapshot (semantic types, primary key, evidence)
 curl -X POST 'http://localhost:8000/runs/<run-id>/catalog'
 curl 'http://localhost:8000/catalog?source_id=<id>'
+
+# 7. Query curated snapshots through the guard (read-only, cited)
+curl 'http://localhost:8000/sources/<id>/query/tables'
+curl -X POST 'http://localhost:8000/sources/<id>/query' \
+  -H 'content-type: application/json' \
+  -d '{"sql":"SELECT country, count(*) AS n FROM customers GROUP BY 1 ORDER BY n DESC","max_rows":20}'
 ```
+
+Queries run inside an isolated DuckDB session with external access disabled.
+The source database is never contacted, and every result names the curated
+snapshot keys it read.
 
 Sources are read-only. Every run writes an immutable raw snapshot, a curated
 snapshot, and a ledger entry that names both; credentials are masked in every
@@ -160,6 +170,7 @@ fixtures/             synthetic demo data only
 - [x] Source, profile, plan, apply, and ledger HTTP API
 - [x] Semantic typing and versioned catalog
 - [ ] Glossary terms and metric definitions
+- [x] Guarded read-only query over curated snapshots
 - [ ] Guarded natural-language querying
 - [ ] Continuous checker for live sources
 - [ ] Docker Compose and cloud deployment
