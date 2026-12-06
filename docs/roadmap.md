@@ -1,6 +1,6 @@
 # Roadmap
 
-## Phase 0 — Scaffold (current)
+## Phase 0 — Scaffold
 
 - [x] Repository layout and packaging
 - [x] FastAPI health endpoints
@@ -21,6 +21,7 @@
 - [x] Cleaning action engine and approval gates
 - [x] Curated snapshots and validation
 - [x] Cleaning ledger and rollback
+- [x] Source registry, profile/plan/apply, and ledger API
 - [ ] Review queue and cleaning UI
 - [ ] Semantic catalog and glossary
 - [ ] Embeddings and hybrid retrieval

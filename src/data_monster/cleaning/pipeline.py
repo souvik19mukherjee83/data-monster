@@ -106,7 +106,7 @@ def run_cleaning(
 
     return CleaningRunResult(
         run=run,
-        plan=plan,
+        plan=resolved_plan,
         result=result,
         raw=raw,
         curated=curated,

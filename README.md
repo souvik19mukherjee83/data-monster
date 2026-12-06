@@ -4,7 +4,7 @@
 
 Data Monster is an open-source platform for connecting to messy, live data sources — SQL databases, Excel workbooks, CSV/Parquet files, and APIs — then profiling, cleaning, understanding, and querying them with grounded, cited LLM answers.
 
-**Status:** early scaffold. The first vertical slice targets PostgreSQL + Excel/CSV/Parquet.
+**Status:** early alpha. The first vertical slice (connect → profile → plan → clean → ledger) runs against PostgreSQL and Excel/CSV/Parquet.
 
 ## Why Data Monster
 
@@ -62,12 +62,41 @@ Then:
 
 ```bash
 curl http://localhost:8000/health/live
+curl http://localhost:8000/health/ready
 ```
 
 - API docs: <http://localhost:8000/docs>
 - Caddy entry point: <http://localhost>
 - Object storage console: <http://localhost:9001>
 - Metadata database: `localhost:55432` (user/password/database `datamonster`)
+
+### Run the first vertical slice over HTTP
+
+```bash
+# 1. Register and probe a source
+curl -X POST http://localhost:8000/sources \
+  -H 'content-type: application/json' \
+  -d '{"name":"Commerce demo","location":"postgresql+psycopg://datamonster:datamonster@localhost:55432/datamonster","schema":"commerce"}'
+
+# 2. Profile a table (read-only)
+curl 'http://localhost:8000/sources/<id>/tables/customers/profile?limit=10000'
+
+# 3. Ask for a deterministic cleaning plan
+curl -X POST 'http://localhost:8000/sources/<id>/tables/customers/plan'
+
+# 4. Apply it, approving the medium/high-risk actions you accept
+curl -X POST 'http://localhost:8000/sources/<id>/tables/customers/runs' \
+  -H 'content-type: application/json' \
+  -d '{"approved":["<action-id>"],"actor":"you"}'
+
+# 5. Inspect the ledger and the curated snapshot
+curl 'http://localhost:8000/runs?source_id=<id>'
+curl 'http://localhost:8000/runs/<run-id>/rows?layer=curated&limit=20'
+```
+
+Sources are read-only. Every run writes an immutable raw snapshot, a curated
+snapshot, and a ledger entry that names both; credentials are masked in every
+response.
 
 ### Load the demo dataset
 
@@ -123,7 +152,8 @@ fixtures/             synthetic demo data only
 
 - [x] PostgreSQL + Excel/CSV/Parquet adapters
 - [x] Profiling and issue detection
-- [ ] Cleaning ledger and curated snapshots
+- [x] Cleaning ledger and curated snapshots
+- [x] Source, profile, plan, apply, and ledger HTTP API
 - [ ] Semantic catalog and glossary
 - [ ] Guarded natural-language querying
 - [ ] Continuous checker for live sources

@@ -132,5 +132,16 @@ class LedgerStore:
             rows = connection.execute(statement).mappings().all()
         return [dict(row) for row in rows]
 
+    def recent(self, table: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
+        """Return the newest runs across all sources."""
+
+        statement = select(cleaning_runs)
+        if table is not None:
+            statement = statement.where(cleaning_runs.c.table_name == table)
+        statement = statement.order_by(cleaning_runs.c.created_at.desc()).limit(limit)
+        with self.engine.connect() as connection:
+            rows = connection.execute(statement).mappings().all()
+        return [dict(row) for row in rows]
+
 
 __all__ = ["CleaningRun", "CleaningRunStatus", "LedgerStore", "cleaning_runs", "metadata"]
