@@ -9,8 +9,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 
-from data_monster.api.deps import get_ledger, get_object_store, get_registry
+from data_monster.api.deps import get_catalog, get_ledger, get_object_store, get_registry
 from data_monster.api.main import app
+from data_monster.catalog import CatalogStore
 from data_monster.cleaning import LedgerStore
 from data_monster.core.metadata import SourceRegistry, mask_location
 
@@ -62,10 +63,13 @@ def api(tmp_path) -> Api:
     registry.ensure_schema()
     ledger = LedgerStore(sqlite_engine())
     ledger.ensure_schema()
+    catalog = CatalogStore(sqlite_engine())
+    catalog.ensure_schema()
     store = MemoryStore()
 
     app.dependency_overrides[get_registry] = lambda: registry
     app.dependency_overrides[get_ledger] = lambda: ledger
+    app.dependency_overrides[get_catalog] = lambda: catalog
     app.dependency_overrides[get_object_store] = lambda: store
     with TestClient(app) as client:
         yield Api(client=client, csv_path=csv_path)
@@ -165,5 +169,36 @@ def test_unknown_approval_id_is_rejected(api: Api) -> None:
     assert "not in plan" in response.json()["detail"]
 
 
+def test_catalog_is_built_from_the_curated_snapshot(api: Api) -> None:
+    source = register(api)
+    table = table_for(api, source["id"])
+    plan = api.client.post(f"/sources/{source['id']}/tables/{table}/plan").json()
+    created = api.client.post(
+        f"/sources/{source['id']}/tables/{table}/runs",
+        json={"approved": plan["pending_approval"]},
+    ).json()
+    run_id = created["run"]["id"]
+
+    response = api.client.post(f"/runs/{run_id}/catalog")
+    assert response.status_code == 201, response.text
+    entry = response.json()
+    types = {column["name"]: column["semantic_type"] for column in entry["columns"]}
+    assert types["amount"] == "currency"
+    assert types["ordered_at"] == "date"
+    assert entry["snapshot_key"] == created["run"]["curated_snapshot_key"]
+
+    again = api.client.post(f"/runs/{run_id}/catalog").json()
+    assert again["id"] == entry["id"]
+    assert again["version"] == 1
+
+    fetched = api.client.get(f"/catalog/{entry['id']}").json()
+    assert fetched["id"] == entry["id"]
+    listed = api.client.get(f"/catalog?source_id={source['id']}").json()["entries"]
+    assert [item["id"] for item in listed] == [entry["id"]]
+    by_source = api.client.get(f"/sources/{source['id']}/catalog").json()["entries"]
+    assert [item["id"] for item in by_source] == [entry["id"]]
+
+
 def test_missing_run_returns_404(api: Api) -> None:
     assert api.client.get("/runs/does-not-exist").status_code == 404
+    assert api.client.post("/runs/does-not-exist/catalog").status_code == 404

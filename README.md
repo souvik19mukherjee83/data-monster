@@ -92,6 +92,10 @@ curl -X POST 'http://localhost:8000/sources/<id>/tables/customers/runs' \
 # 5. Inspect the ledger and the curated snapshot
 curl 'http://localhost:8000/runs?source_id=<id>'
 curl 'http://localhost:8000/runs/<run-id>/rows?layer=curated&limit=20'
+
+# 6. Catalog the curated snapshot (semantic types, primary key, evidence)
+curl -X POST 'http://localhost:8000/runs/<run-id>/catalog'
+curl 'http://localhost:8000/catalog?source_id=<id>'
 ```
 
 Sources are read-only. Every run writes an immutable raw snapshot, a curated
@@ -154,7 +158,8 @@ fixtures/             synthetic demo data only
 - [x] Profiling and issue detection
 - [x] Cleaning ledger and curated snapshots
 - [x] Source, profile, plan, apply, and ledger HTTP API
-- [ ] Semantic catalog and glossary
+- [x] Semantic typing and versioned catalog
+- [ ] Glossary terms and metric definitions
 - [ ] Guarded natural-language querying
 - [ ] Continuous checker for live sources
 - [ ] Docker Compose and cloud deployment

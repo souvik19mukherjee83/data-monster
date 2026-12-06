@@ -13,7 +13,8 @@
 - [x] Excel/CSV/Parquet adapter with table extraction review
 - [x] Raw snapshots and profiling
 - [x] Issue detection (structural, type, null, duplicate, PII)
-- [ ] Semantic type registry and classification
+- [x] Semantic type classification with recorded evidence
+- [x] Versioned semantic catalog bound to curated snapshots
 - [ ] Relationship inference and join graph
 
 ## Phase 2 — Clean and catalog
@@ -23,7 +24,8 @@
 - [x] Cleaning ledger and rollback
 - [x] Source registry, profile/plan/apply, and ledger API
 - [ ] Review queue and cleaning UI
-- [ ] Semantic catalog and glossary
+- [x] Semantic catalog versions bound to curated snapshots
+- [ ] Glossary terms and metric definitions
 - [ ] Embeddings and hybrid retrieval
 
 ## Phase 3 — Ask and verify

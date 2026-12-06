@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from data_monster.cleaning.models import CleaningAction, CleaningPlan
 from data_monster.connectors.models import Capabilities, TableInfo
 from data_monster.profiling.models import DataIssue, TableProfile
+from data_monster.semantics.models import ColumnSemantics
 
 
 class HealthResponse(BaseModel):
@@ -153,3 +154,23 @@ class CleanActionResult(BaseModel):
 
     actions: list[CleaningAction]
     requires_approval: bool
+
+
+class CatalogEntryOut(BaseModel):
+    """One versioned semantic interpretation of a table snapshot."""
+
+    id: str
+    version: int
+    created_at: datetime | None = None
+    source_id: str
+    table: str
+    snapshot_key: str
+    classifier_version: str
+    row_count: int
+    primary_key: str | None = None
+    columns: list[ColumnSemantics]
+    notes: list[str] = Field(default_factory=list)
+
+
+class CatalogList(BaseModel):
+    entries: list[CatalogEntryOut]
