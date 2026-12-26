@@ -60,7 +60,7 @@ services:
       retries: 10
 
   object-store:
-    image: rustfs/rustfs:1.0.7
+    image: rustfs/rustfs:1.1.0
     environment:
       RUSTFS_ACCESS_KEY: datamonster
       RUSTFS_SECRET_KEY: datamonster12345
